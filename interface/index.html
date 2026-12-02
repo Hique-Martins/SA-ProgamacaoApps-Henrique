@@ -4,9 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
     <title>ChocoGestão</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
     <header>
@@ -19,32 +21,90 @@
         <input type="radio" name="tela" id="inicio" checked>
         <input type="radio" name="tela" id="cadastro">
         <input type="radio" name="tela" id="listagem">
+        <input type="radio" name="tela" id="relatorio">
         <input type="radio" name="tela" id="encerramento">
 
-        <!-- Menu principal -->
+        <!-- PAINEL INICIAL -->
         <section class="menu">
-            <h2>Menu Principal</h2>
+
+            <h2>Painel de Controle</h2>
+
+            <p class="subtitulo-painel">
+                Acompanhe os dados da produção da fábrica.
+            </p>
+
+            <div class="indicadores-painel">
+
+                <div class="cartao-indicador">
+                    <span class="icone-indicador">📋</span>
+                    <h3 id="total-registros">0</h3>
+                    <p>Produções cadastradas</p>
+                </div>
+
+                <div class="cartao-indicador">
+                    <span class="icone-indicador">🍫</span>
+                    <h3 id="total-chocolates">0</h3>
+                    <p>Chocolates produzidos</p>
+                </div>
+
+                <div class="cartao-indicador">
+                    <span class="icone-indicador">🏆</span>
+                    <h3 id="maior-producao">—</h3>
+                    <p>Maior produção</p>
+                </div>
+
+                <div class="cartao-indicador">
+                    <span class="icone-indicador">📊</span>
+                    <h3 id="tipos-chocolate">0</h3>
+                    <p>Tipos diferentes</p>
+                </div>
+
+            </div>
+
+            <!-- GRÁFICO DE PRODUÇÃO -->
+            <div class="grafico-container">
+
+                <h2>📊 Produção por tipo de chocolate</h2>
+
+                <p class="subtitulo-painel">
+                    Comparação da quantidade produzida por tipo.
+                </p>
+
+                <div id="grafico-producao">
+                    <p>Nenhuma produção cadastrada para exibir no gráfico.</p>
+                </div>
+
+            </div>
+
+            <h2 class="titulo-menu">Menu Principal</h2>
 
             <label for="cadastro" class="botao">
-                Cadastrar produção
+                ➕ Cadastrar produção
             </label>
 
             <label for="listagem" class="botao">
-                Listar produções
+                📋 Listar produções
+            </label>
+
+            <label for="relatorio" class="botao">
+                📈 Relatório de produção
             </label>
 
             <label for="encerramento" class="botao sair">
-                Sair
+                🚪 Sair
             </label>
+
         </section>
 
-        <!-- Cadastro -->
+        <!-- CADASTRO -->
         <section class="tela-cadastro">
+
             <h2>Cadastrar produção</h2>
 
             <form id="formulario">
 
                 <label for="tipo">Nome do chocolate:</label>
+
                 <input
                     type="text"
                     id="tipo"
@@ -53,6 +113,7 @@
                 >
 
                 <label for="quantidade">Quantidade produzida:</label>
+
                 <input
                     type="number"
                     id="quantidade"
@@ -62,37 +123,121 @@
                     required
                 >
 
+                <label for="data-producao">Data da produção:</label>
+
+                <input
+                    type="date"
+                    id="data-producao"
+                    required
+                >
+
                 <button type="submit">Cadastrar</button>
 
             </form>
 
             <label for="inicio" class="voltar">
-                Voltar ao menu
+                Voltar ao painel
             </label>
+
         </section>
 
-        <!-- Listagem -->
+        <!-- LISTAGEM -->
         <section class="tela-listagem">
+
             <h2>Produções cadastradas</h2>
+
+            <div class="area-pesquisa">
+
+                <label for="busca-producao">
+                    Pesquisar chocolate:
+                </label>
+
+                <input
+                    type="search"
+                    id="busca-producao"
+                    placeholder="Digite o nome do chocolate..."
+                >
+
+            </div>
 
             <div id="lista-producoes">
                 <p>Nenhuma produção cadastrada.</p>
             </div>
 
             <label for="inicio" class="voltar">
-                Voltar ao menu
+                Voltar ao painel
             </label>
+
         </section>
 
-        <!-- Encerramento -->
+        <!-- RELATÓRIO -->
+        <section class="tela-relatorio">
+
+            <h2>Relatório de produção</h2>
+
+            <p class="subtitulo-relatorio">
+                Consulte os resultados da fábrica por período.
+            </p>
+
+            <form id="formulario-relatorio">
+
+                <label for="data-inicial">Data inicial:</label>
+
+                <input
+                    type="text"
+                    id="data-inicial"
+                    placeholder="DD/MM/AAAA"
+                    inputmode="numeric"
+                    maxlength="10"
+                    autocomplete="off"
+                    required
+                >
+
+                <label for="data-final">Data final:</label>
+
+                <input
+                    type="text"
+                    id="data-final"
+                    placeholder="DD/MM/AAAA"
+                    inputmode="numeric"
+                    maxlength="10"
+                    autocomplete="off"
+                    required
+                >
+
+                <button type="submit">Gerar relatório</button>
+
+            </form>
+
+            <div id="resultado-relatorio">
+
+                <p class="mensagem-relatorio">
+                    Selecione um período e clique em Gerar relatório.
+                </p>
+
+            </div>
+
+            <button type="button" id="exportar-pdf">
+                📄 Exportar relatório em PDF
+            </button>
+
+            <label for="inicio" class="voltar">
+                Voltar ao painel
+            </label>
+
+        </section>
+
+        <!-- ENCERRAMENTO -->
         <section class="tela-encerramento">
+
             <h2>🍫 SISTEMA ENCERRADO!</h2>
 
             <p>Obrigado por utilizar o ChocoGestão.</p>
 
             <label for="inicio" class="voltar">
-                Voltar ao menu
+                Voltar ao painel
             </label>
+
         </section>
 
     </main>

@@ -1,0 +1,5 @@
+CREATE TABLE producoes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tipo TEXT NOT NULL,
+    quantidade INTEGER NOT NULL
+);

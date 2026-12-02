@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ChocoGestão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #ece4dc; --surface: #f8f4ef; --ink: #2b1a12; --muted: #6e5648;
+  --cocoa: #4a2a1c; --gold: #9a6d1c; --gold-soft: #d9b25f; --line: #d6c8ba;
+  --danger: #a32d2d; --on-cocoa: #f6ece0;
+  --serif: "Young Serif", Georgia, "Times New Roman", serif;
+  --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a0f0a; --surface: #28170f; --ink: #f1e7db; --muted: #b8a393;
+    --cocoa: #3a2217; --gold: #d9a94a; --gold-soft: #8c6a2a; --line: #43291c;
+    --danger: #ee8c8c; --on-cocoa: #f6ece0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a0f0a; --surface: #28170f; --ink: #f1e7db; --muted: #b8a393;
+  --cocoa: #3a2217; --gold: #d9a94a; --gold-soft: #8c6a2a; --line: #43291c;
+  --danger: #ee8c8c; --on-cocoa: #f6ece0; color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.55 var(--sans); min-height: 100vh; }
+.wrap { max-width: 640px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+
+header { padding: 2rem 0 1.25rem; }
+.marca { font-family: var(--serif); font-size: clamp(2rem, 7vw, 2.75rem); line-height: 1.05; margin: 0; color: var(--ink); }
+.marca span { color: var(--gold); }
+.sub { margin: .4rem 0 0; color: var(--muted); max-width: 46ch; }
+
+nav { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.75rem; overflow-x: auto; }
+nav a { padding: .7rem .9rem; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 3px solid transparent; white-space: nowrap; }
+nav a:hover { color: var(--ink); }
+nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--gold); }
+nav a.sair-link { margin-left: auto; }
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+
+.tela { display: none; }
+.tela.ativa { display: block; }
+h2 { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin: 0 0 1rem; line-height: 1.2; }
+h2:focus { outline: none; }
+
+/* Início */
+.totais { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 1.5rem; }
+.totais div { background: var(--surface); padding: 1.25rem; }
+.totais strong { display: block; font-family: var(--serif); font-weight: 400; font-size: 2.4rem; line-height: 1; }
+.totais span { color: var(--muted); font-size: .92rem; }
+.acoes { display: grid; gap: .75rem; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border: 0; border-radius: 10px; padding: .85rem 1.2rem; font: 700 1rem var(--sans); cursor: pointer; text-decoration: none; background: var(--cocoa); color: var(--on-cocoa); transition: background .2s, transform .1s; }
+.btn:hover { background: var(--ink); color: var(--bg); }
+.btn:active { transform: scale(.98); }
+.btn.claro { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.claro:hover { background: var(--surface); color: var(--ink); }
+.btn.perigo { background: var(--danger); color: #fff; }
+.btn.perigo:hover { filter: brightness(.9); background: var(--danger); color: #fff; }
+.btn.pequeno { padding: .45rem .8rem; font-size: .9rem; }
+
+/* Formulário */
+.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem; }
+.campo { margin-bottom: 1.1rem; }
+.campo label { display: block; font-weight: 700; margin-bottom: .35rem; }
+.campo input, .busca input, .busca select, dialog input { width: 100%; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 1rem var(--sans); }
+.dica { color: var(--muted); font-size: .88rem; margin: .3rem 0 0; }
+.erro { color: var(--danger); font-size: .9rem; margin: .3rem 0 0; min-height: 1.2em; }
+.campo input[aria-invalid="true"] { border-color: var(--danger); }
+.linha-botoes { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: .5rem; }
+
+/* Lista */
+.busca { display: grid; grid-template-columns: 1fr 10.5rem; gap: .6rem; margin-bottom: 1rem; }
+@media (max-width: 480px) { .busca { grid-template-columns: 1fr; } }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; margin-bottom: .8rem; }
+.item-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.item h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 1.2rem; overflow-wrap: anywhere; }
+.qtd { font-weight: 700; white-space: nowrap; }
+.barra { height: 14px; border-radius: 4px; margin: .7rem 0 .6rem; background: var(--line);
+  background-image: repeating-linear-gradient(90deg, transparent 0 17px, var(--surface) 17px 19px); position: relative; overflow: hidden; }
+.barra i { position: absolute; inset: 0 auto 0 0; background: var(--cocoa); background-image: repeating-linear-gradient(90deg, transparent 0 17px, var(--surface) 17px 19px); border-radius: 4px 0 0 4px; }
+.item-rodape { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.data { color: var(--muted); font-size: .85rem; }
+.item-acoes { display: flex; gap: .5rem; }
+.vazio { text-align: center; color: var(--muted); padding: 2rem 1rem; border: 1px dashed var(--line); border-radius: 12px; }
+.vazio .btn { margin-top: 1rem; }
+
+/* Encerramento */
+.fim { text-align: center; padding: 2.5rem 1.5rem; }
+.fim .emoji { font-size: 3rem; }
+
+/* Diálogos */
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 1.5rem; width: min(92vw, 400px); }
+dialog::backdrop { background: #1a0f0acc; }
+dialog h3 { font-family: var(--serif); font-weight: 400; margin: 0 0 .6rem; font-size: 1.3rem; }
+dialog p { margin: 0 0 1rem; color: var(--muted); }
+
+/* Aviso */
+#aviso { position: fixed; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 1rem); background: var(--ink); color: var(--bg); padding: .7rem 1.1rem; border-radius: 10px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90vw; text-align: center; z-index: 20; }
+#aviso.mostra { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="marca">Choco<span>Gestão</span></h1>
+    <p class="sub">Registre o que sai da cozinha e acompanhe a produção de chocolates.</p>
+  </header>
+
+  <nav aria-label="Principal">
+    <a href="#inicio" data-nav="inicio">Início</a>
+    <a href="#cadastro" data-nav="cadastro">Cadastrar</a>
+    <a href="#listagem" data-nav="listagem">Produções</a>
+    <a href="#encerramento" data-nav="encerramento" class="sair-link">Sair</a>
+  </nav>
+
+  <main>
+    <!-- Início -->
+    <section id="inicio" class="tela" aria-labelledby="t-inicio">
+      <h2 id="t-inicio" tabindex="-1">Resumo da produção</h2>
+      <div class="totais">
+        <div><strong id="total-tipos">0</strong><span>tipos de chocolate</span></div>
+        <div><strong id="total-unidades">0</strong><span>unidades produzidas</span></div>
+      </div>
+      <div class="acoes">
+        <a class="btn" href="#cadastro">Cadastrar produção</a>
+        <a class="btn claro" href="#listagem">Ver produções</a>
+      </div>
+    </section>
+
+    <!-- Cadastro -->
+    <section id="cadastro" class="tela" aria-labelledby="t-cadastro">
+      <h2 id="t-cadastro" tabindex="-1">Cadastrar produção</h2>
+      <form id="formulario" class="cartao" novalidate>
+        <div class="campo">
+          <label for="tipo">Nome do chocolate</label>
+          <input type="text" id="tipo" placeholder="Ex.: Chocolate ao leite" autocomplete="off" maxlength="60" aria-describedby="erro-tipo">
+          <p class="erro" id="erro-tipo" role="alert"></p>
+        </div>
+        <div class="campo">
+          <label for="quantidade">Quantidade produzida</label>
+          <input type="number" id="quantidade" placeholder="Ex.: 50" min="1" step="1" inputmode="numeric" aria-describedby="erro-qtd">
+          <p class="erro" id="erro-qtd" role="alert"></p>
+        </div>
+        <div class="linha-botoes">
+          <button type="submit" class="btn">Cadastrar</button>
+          <a class="btn claro" href="#inicio">Cancelar</a>
+        </div>
+      </form>
+    </section>
+
+    <!-- Listagem -->
+    <section id="listagem" class="tela" aria-labelledby="t-lista">
+      <h2 id="t-lista" tabindex="-1">Produções cadastradas</h2>
+      <div class="busca">
+        <input type="search" id="busca" placeholder="Buscar chocolate" aria-label="Buscar chocolate">
+        <select id="ordem" aria-label="Ordenar por">
+          <option value="recentes">Mais recentes</option>
+          <option value="nome">Nome (A–Z)</option>
+          <option value="maior">Maior quantidade</option>
+        </select>
+      </div>
+      <div id="lista-producoes"></div>
+    </section>
+
+    <!-- Encerramento -->
+    <section id="encerramento" class="tela" aria-labelledby="t-fim">
+      <div class="cartao fim">
+        <div class="emoji" aria-hidden="true">🍫</div>
+        <h2 id="t-fim" tabindex="-1">Sistema encerrado</h2>
+        <p>Obrigado por usar o ChocoGestão. Suas produções continuam salvas neste navegador.</p>
+        <a class="btn" href="#inicio">Voltar ao início</a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-editar">
+  <form method="dialog" id="form-editar">
+    <h3>Editar quantidade</h3>
+    <p id="editar-nome"></p>
+    <div class="campo">
+      <label for="nova-qtd">Nova quantidade</label>
+      <input type="number" id="nova-qtd" min="1" step="1" inputmode="numeric">
+      <p class="erro" id="erro-editar" role="alert"></p>
+    </div>
+    <div class="linha-botoes">
+      <button type="submit" class="btn">Salvar alteração</button>
+      <button type="button" class="btn claro" data-fechar>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-excluir">
+  <h3>Excluir produção?</h3>
+  <p id="excluir-nome"></p>
+  <div class="linha-botoes">
+    <button type="button" class="btn perigo" id="confirma-excluir">Excluir</button>
+    <button type="button" class="btn claro" data-fechar>Cancelar</button>
+  </div>
+</dialog>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Dados ---------- */
+  var CHAVE = "producoes";
+  var producoes = carregar();
+
+  function carregar() {
+    try {
+      var bruto = JSON.parse(localStorage.getItem(CHAVE));
+      if (!Array.isArray(bruto)) return [];
+      return bruto.map(function (p, i) {
+        return {
+          id: p.id || Date.now() + "-" + i,
+          tipo: String(p.tipo || ""),
+          quantidade: Number(p.quantidade) || 0,
+          criadoEm: p.criadoEm || null
+        };
+      });
+    } catch (e) { return []; }
+  }
+  function salvar() {
+    try { localStorage.setItem(CHAVE, JSON.stringify(producoes)); } catch (e) {}
+  }
+  function normalizar(t) {
+    return t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+  }
+
+  /* ---------- Elementos ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var lista = $("lista-producoes"), formulario = $("formulario");
+  var campoTipo = $("tipo"), campoQtd = $("quantidade");
+  var dlgEditar = $("dlg-editar"), dlgExcluir = $("dlg-excluir");
+  var idAlvo = null, timerAviso;
+
+  function aviso(msg) {
+    var el = $("aviso");
+    el.textContent = msg;
+    el.classList.add("mostra");
+    clearTimeout(timerAviso);
+    timerAviso = setTimeout(function () { el.classList.remove("mostra"); }, 2600);
+  }
+
+  /* ---------- Navegação ---------- */
+  var telas = ["inicio", "cadastro", "listagem", "encerramento"];
+  function rota() {
+    var nome = location.hash.replace("#", "");
+    if (telas.indexOf(nome) === -1) nome = "inicio";
+    telas.forEach(function (t) {
+      $(t).classList.toggle("ativa", t === nome);
+    });
+    document.querySelectorAll("[data-nav]").forEach(function (a) {
+      if (a.dataset.nav === nome) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    if (nome === "cadastro") campoTipo.focus();
+    else $(nome).querySelector("h2").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    desenhar();
+  }
+  window.addEventListener("hashchange", rota);
+
+  /* ---------- Renderização ---------- */
+  function desenhar() {
+    var total = producoes.reduce(function (s, p) { return s + p.quantidade; }, 0);
+    $("total-tipos").textContent = producoes.length;
+    $("total-unidades").textContent = total.toLocaleString("pt-BR");
+    desenharLista();
+  }
+
+  function desenharLista() {
+    lista.textContent = "";
+    if (producoes.length === 0) {
+      lista.appendChild(vazio("Nenhuma produção cadastrada ainda.", true));
+      return;
+    }
+    var termo = normalizar($("busca").value);
+    var itens = producoes.filter(function (p) { return normalizar(p.tipo).indexOf(termo) !== -1; });
+    var ordem = $("ordem").value;
+    if (ordem === "nome") itens.sort(function (a, b) { return a.tipo.localeCompare(b.tipo, "pt-BR"); });
+    else if (ordem === "maior") itens.sort(function (a, b) { return b.quantidade - a.quantidade; });
+    else itens.reverse();
+
+    if (itens.length === 0) { lista.appendChild(vazio("Nenhum chocolate encontrado para essa busca.", false)); return; }
+
+    var maximo = Math.max.apply(null, producoes.map(function (p) { return p.quantidade; }));
+    itens.forEach(function (p) {
+      var item = el("article", "item");
+      var topo = el("div", "item-topo");
+      topo.appendChild(el("h3", "", p.tipo));
+      topo.appendChild(el("span", "qtd", p.quantidade.toLocaleString("pt-BR") + " un."));
+      var barra = el("div", "barra");
+      var preenchida = el("i");
+      preenchida.style.width = Math.max(4, (p.quantidade / maximo) * 100) + "%";
+      barra.appendChild(preenchida);
+      var rodape = el("div", "item-rodape");
+      rodape.appendChild(el("span", "data", p.criadoEm ? "Cadastrado em " + new Date(p.criadoEm).toLocaleDateString("pt-BR") : "Sem data de cadastro"));
+      var acoes = el("div", "item-acoes");
+      var bEditar = el("button", "btn claro pequeno", "Editar");
+      bEditar.type = "button";
+      bEditar.addEventListener("click", function () { abrirEditar(p); });
+      var bExcluir = el("button", "btn claro pequeno", "Excluir");
+      bExcluir.type = "button";
+      bExcluir.addEventListener("click", function () { abrirExcluir(p); });
+      acoes.append(bEditar, bExcluir);
+      rodape.appendChild(acoes);
+      item.append(topo, barra, rodape);
+      lista.appendChild(item);
+    });
+  }
+
+  function el(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+  function vazio(texto, comBotao) {
+    var d = el("div", "vazio", texto);
+    if (comBotao) {
+      var a = el("a", "btn", "Cadastrar primeira produção");
+      a.href = "#cadastro";
+      d.appendChild(document.createElement("br"));
+      d.appendChild(a);
+    }
+    return d;
+  }
+
+  $("busca").addEventListener("input", desenharLista);
+  $("ordem").addEventListener("change", desenharLista);
+
+  /* ---------- Cadastro ---------- */
+  function erroCampo(campo, idErro, msg) {
+    $(idErro).textContent = msg || "";
+    if (msg) campo.setAttribute("aria-invalid", "true");
+    else campo.removeAttribute("aria-invalid");
+  }
+  var regexNome = /^(?=(?:.*[A-Za-zÀ-ÿ]){4,})[A-Za-zÀ-ÿ ]+$/;
+  function qtdValida(v) { return v !== "" && Number.isInteger(Number(v)) && Number(v) > 0; }
+
+  formulario.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var tipo = campoTipo.value.trim().replace(/\s+/g, " ");
+    var qtd = campoQtd.value;
+    var ok = true;
+
+    erroCampo(campoTipo, "erro-tipo", "");
+    erroCampo(campoQtd, "erro-qtd", "");
+
+    if (!regexNome.test(tipo)) {
+      erroCampo(campoTipo, "erro-tipo", "Use ao menos 4 letras, sem números ou símbolos.");
+      ok = false;
+    } else if (producoes.some(function (p) { return normalizar(p.tipo) === normalizar(tipo); })) {
+      erroCampo(campoTipo, "erro-tipo", "Esse chocolate já está cadastrado. Edite a quantidade na lista.");
+      ok = false;
+    }
+    if (!qtdValida(qtd)) {
+      erroCampo(campoQtd, "erro-qtd", "Informe um número inteiro maior que zero.");
+      ok = false;
+    }
+    if (!ok) { (campoTipo.hasAttribute("aria-invalid") ? campoTipo : campoQtd).focus(); return; }
+
+    producoes.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), tipo: tipo, quantidade: Number(qtd), criadoEm: new Date().toISOString() });
+    salvar();
+    formulario.reset();
+    aviso("Produção cadastrada.");
+    location.hash = "#listagem";
+  });
+  [campoTipo, campoQtd].forEach(function (c) {
+    c.addEventListener("input", function () { erroCampo(c, c === campoTipo ? "erro-tipo" : "erro-qtd", ""); });
+  });
+
+  /* ---------- Editar ---------- */
+  function abrirEditar(p) {
+    idAlvo = p.id;
+    $("editar-nome").textContent = p.tipo;
+    $("nova-qtd").value = p.quantidade;
+    $("erro-editar").textContent = "";
+    dlgEditar.showModal();
+    $("nova-qtd").select();
+  }
+  $("form-editar").addEventListener("submit", function (ev) {
+    var valor = $("nova-qtd").value;
+    if (!qtdValida(valor)) {
+      ev.preventDefault();
+      $("erro-editar").textContent = "Informe um número inteiro maior que zero.";
+      return;
+    }
+    producoes.forEach(function (p) { if (p.id === idAlvo) p.quantidade = Number(valor); });
+    salvar();
+    desenhar();
+    aviso("Quantidade atualizada.");
+  });
+
+  /* ---------- Excluir ---------- */
+  function abrirExcluir(p) {
+    idAlvo = p.id;
+    $("excluir-nome").textContent = "“" + p.tipo + "” será removido da lista.";
+    dlgExcluir.showModal();
+  }
+  $("confirma-excluir").addEventListener("click", function () {
+    producoes = producoes.filter(function (p) { return p.id !== idAlvo; });
+    salvar();
+    dlgExcluir.close();
+    desenhar();
+    aviso("Produção excluída.");
+  });
+
+  document.querySelectorAll("[data-fechar]").forEach(function (b) {
+    b.addEventListener("click", function () { b.closest("dialog").close(); });
+  });
+
+  /* ---------- Início ---------- */
+  rota();
+})();
+</script>
+</body>
+</html>
