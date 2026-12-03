@@ -1,125 +1,94 @@
-
-# Devolutiva formativa — Atividade 02 da SA
+# Devolutiva formativa — B4 da SA
 
 **Estudante:** Henrique Gabriel Martins  
 **Turma:** Rio Negrinho — Manhã  
 **Unidade Curricular:** Programação de Aplicativos  
 **Projeto:** ChocoGestão — Fábrica de Chocolate  
-**Atividade:** Interface funcional  
-**Arquivos analisados:** `codigo/app.py`, `interface/index.html`, `interface/script.js` e `interface/style.css`
+**Atividade:** Implementação de banco de dados e operações CRUD  
+**Referência da revisão:** 02/12/2026  
+**Arquivo analisado:** `codigo/app.py`
 
 ## O que você já conseguiu desenvolver
 
-Henrique, seu projeto apresentou uma evolução importante em relação à atividade anterior.
+Henrique, na etapa anterior, o ChocoGestão dependia de uma lista em Python e do armazenamento local do navegador.
 
-Você criou uma interface web com cadastro, listagem e exclusão de produções, utilizando HTML, CSS e JavaScript.
+Agora, o arquivo principal contém uma API HTTP e um banco SQLite denominado `chocogestao.db`.
+
+Essa mudança é importante porque os registros de produção deixam de depender exclusivamente de um navegador ou de uma variável armazenada em memória.
 
 Pontos positivos identificados:
 
-- Organizou o HTML em seções para menu, cadastro, listagem e encerramento.
-- Criou uma navegação entre telas utilizando HTML e CSS.
-- Utilizou JavaScript para processar o formulário.
-- Implementou funções como `salvarProducoes()` e `mostrarProducoes()`.
-- Utilizou `localStorage` para manter os registros no navegador.
-- Aplicou arrays e objetos para organizar as produções.
-- Implementou validação de nomes e quantidades.
-- Criou verificação para evitar o cadastro duplicado de tipos de chocolate.
-- Implementou exclusão de registros mediante confirmação.
-- Separou HTML, CSS e JavaScript em arquivos próprios.
+- A função `criar_tabela()` inicializa a tabela `producoes`.
+- A função `conectar_banco()` centraliza a abertura do SQLite.
+- Os métodos `do_GET`, `do_POST`, `do_PUT` e `do_DELETE` representam as quatro operações CRUD.
+- As consultas utilizam parâmetros.
+- As alterações são confirmadas com `commit()`.
+- A função `validar_producao()` concentra verificações dos dados recebidos.
 
-## O que foi ajustado desde a última devolutiva
+## Comparação com a devolutiva anterior
 
-### 1. Chamada da função de cadastro — ATENDIDO
+### 1. Armazenamento permanente — ATENDIDO
 
-Na atividade anterior, a função de cadastro existia, mas não era chamada pelo menu Python.
+O cadastro deixou de depender apenas de arrays e do `localStorage`.
 
-**Correção identificada:** a versão atual chama `cadastrar_producao()` quando a opção 1 é escolhida.
+### 2. Validação da quantidade — EVOLUÇÃO IDENTIFICADA
 
-### 2. Armazenamento dos registros — ATENDIDO
+A API possui uma função de validação própria. Ainda é necessário demonstrar o comportamento do servidor quando recebe entradas inválidas.
 
-Anteriormente, as produções não eram armazenadas.
+### 3. Integração com a interface — A DEMONSTRAR
 
-**Correção identificada:** o código Python utiliza uma lista, enquanto a interface JavaScript utiliza armazenamento local.
+A API oferece as operações necessárias.
 
-### 3. Listagem das produções — ATENDIDO
-
-A versão atual apresenta uma função para listar as produções em Python.
-
-Na interface web, o JavaScript também permite visualizar os registros cadastrados.
-
-### 4. Repetição do menu — ATENDIDO
-
-O Python agora utiliza `while True`, permitindo repetir as operações até a escolha da saída.
-
-### 5. Validação da quantidade — PARCIALMENTE ATENDIDO
-
-A interface JavaScript valida quantidades inteiras e positivas.
-
-Entretanto, o código Python ainda recebe a quantidade por `input()` e a armazena como texto, sem aplicar a mesma regra.
-
-**Como melhorar:** adicionar validação equivalente à versão Python.
+Confira se a interface anterior chama essas rotas ou se continua mantendo uma lista independente no navegador.
 
 ## O que precisa ser corrigido
 
-### 6. Evitar diferenças entre as versões
+### 4. Conferir as respostas HTTP
 
-O projeto possui uma versão Python e uma versão web com regras de validação diferentes.
+Uma alteração ou exclusão de um identificador inexistente não deve ser interpretada como sucesso.
 
-**Como melhorar:** documentar o funcionamento de cada versão e manter regras equivalentes para os cadastros.
+**Como melhorar:** verificar a quantidade de linhas alteradas e retornar uma mensagem clara quando o registro não existir.
 
-### 7. Organizar o fluxo principal do Python
+Exemplo de comportamento esperado:
 
-O laço principal funciona, mas ainda está diretamente no arquivo.
+- Registro encontrado: realizar a operação.
+- Registro inexistente: informar o problema.
+- Dados inválidos: impedir a alteração.
 
-**Como melhorar:** criar uma função `principal()` e utilizar `if __name__ == "__main__":` para iniciar a aplicação.
+### 5. Evitar duplicidades no banco
 
-### 8. Melhorar a documentação
+A regra de não cadastrar duas vezes o mesmo chocolate deve funcionar mesmo quando dois usuários enviam requisições próximas.
 
-**Como melhorar:** explicar no README como executar o Python e como abrir a interface web. Informar também que os dados da interface são armazenados no navegador.
+**Como melhorar:** normalizar o nome do produto e, caso a regra do sistema exija exclusividade, utilizar uma restrição `UNIQUE`.
 
-## Oportunidades de melhoria
+### 6. Registrar falhas de gravação
 
-### 9. Melhorar a persistência dos dados
+Validar o JSON recebido é diferente de tratar erros do SQLite.
 
-O uso de `localStorage` permite manter registros entre recarregamentos da página.
-
-**Como melhorar:** incluir uma opção de limpar os registros e explicar que os dados permanecem apenas naquele navegador.
-
-### 10. Ampliar os testes de validação
-
-**Como melhorar:** testar nomes repetidos com letras maiúsculas e minúsculas, quantidades fracionadas, valores negativos e campos vazios.
-
-### 11. Melhorar a documentação das funções
-
-Os comentários existentes ajudam a identificar as funcionalidades.
-
-**Como melhorar:** utilizar comentários mais explicativos nas validações e documentar o que cada função recebe e produz.
+**Como melhorar:** tratar `sqlite3.Error`, garantir o fechamento das conexões e não apresentar mensagens de sucesso antes da confirmação da gravação.
 
 ## Testes recomendados
 
-1. Cadastrar uma produção válida.
-2. Tentar cadastrar quantidade zero.
-3. Informar quantidade negativa ou fracionada.
-4. Tentar cadastrar o mesmo chocolate duas vezes.
-5. Cadastrar dois tipos diferentes.
-6. Listar as produções.
-7. Excluir um registro e cancelar outra exclusão.
-8. Atualizar a página e verificar os dados.
-9. Repetir os testes na versão Python.
-10. Encerrar o programa Python pela opção correta.
+| Teste | Resultado esperado |
+|---|---|
+| Cadastrar 20 unidades de chocolate | O registro aparece na consulta |
+| Editar a produção para 35 unidades | O mesmo ID apresenta a quantidade atualizada |
+| Enviar quantidade negativa ou fracionária | A API rejeita a entrada |
+| Excluir um registro e reiniciar | O registro excluído não reaparece |
+| Editar um ID inexistente | O sistema informa que o registro não foi encontrado |
 
 ## Prioridades para a próxima versão
 
-1. **Manter as validações consistentes nas duas versões.**
-2. **Criar uma função principal no Python.**
-3. **Documentar a utilização do armazenamento local.**
-4. **Ampliar os testes das entradas inválidas.**
-5. **Explicar as funcionalidades no README.**
+- [ ] Testar os quatro métodos HTTP.
+- [ ] Confirmar a ligação da interface com a API.
+- [ ] Revisar o tratamento de erros.
+- [ ] Documentar como o arquivo SQLite é criado.
+- [ ] Manter as validações consistentes entre interface e servidor.
 
 ## Mensagem final
 
-Henrique, você corrigiu vários pontos apresentados na avaliação anterior.
+Henrique, você resolveu uma das principais limitações identificadas na etapa anterior: a produção agora possui uma estrutura de persistência.
 
-O projeto evoluiu de um menu inicial incompleto para uma solução que permite cadastrar, consultar e excluir produções.
+Na apresentação final, procure explicar a diferença entre alterar um objeto em JavaScript e alterar uma linha no banco de dados.
 
-Continue aplicando funções, validações e testes, garantindo que o comportamento esperado seja mantido em todas as versões da aplicação.
+O próximo passo é demonstrar que todas as operações disponíveis na interface utilizam efetivamente a API desenvolvida.
