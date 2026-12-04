@@ -1,125 +1,147 @@
-# Da Ideia ao Código: Construção de Aplicações Funcionais
+# 🍫 ChocoGestão
 
-**Curso:** Técnico em Desenvolvimento de Sistemas  
-**Unidade curricular:** Programação de Aplicativos  
-**Situação de Aprendizagem (SA) nº 1**  
-**Material comum às turmas da manhã e da tarde**
+Sistema web de gerenciamento de produção para uma **fábrica de chocolate**.
+Permite cadastrar, consultar, editar e excluir registros de produção, acompanhar indicadores em um painel e gerar relatórios por período.
 
-## Seu primeiro desafio como desenvolvedor
+Projeto da Situação de Aprendizagem nº 1 — *Da Ideia ao Código* (Técnico em Desenvolvimento de Sistemas, unidade curricular Programação de Aplicativos).
 
-> Imagine que você acabou de entrar para a equipe de uma empresa de tecnologia.
-> A empresa atende clientes de diferentes setores, e cada cliente deseja
-> automatizar um processo ou resolver um problema.
->
-> Seu papel é **escolher um desses clientes, entender sua necessidade e construir,
-> etapa por etapa, um aplicativo funcional**.
-> Você não precisa ter um projeto pronto: vamos começar pelo código, aprender a
-> criar a interface e depois integrar um banco de dados.
+**Aluno:** Henrique Gabriel Martins · **Turma:** Rio Negrinho — Manhã
 
-**Escolha somente um projeto entre as dez opções previstas na SA:**
+---
 
-1. Delivery de comida
-2. Aplicativo de transporte
-3. Loja de departamentos
-4. Streaming de vídeo
-5. Gerenciamento de estoque
-6. Hospital
-7. Escola
-8. Empresa de Recursos Humanos (RH)
-9. Oficina mecânica
-10. Fábrica de chocolate
+## O que a aplicação faz
 
-Cada projeto tem particularidades. Pense no que o usuário desse sistema precisa
-fazer, qual informação será recebida e qual resultado o aplicativo deve produzir.
+- **Painel de controle:** mostra o total de produções cadastradas, o total de chocolates produzidos, a maior produção e a quantidade de tipos diferentes. Inclui um gráfico de produção por tipo de chocolate.
+- **Cadastrar produção:** informa nome do chocolate, quantidade e data da produção.
+- **Listar produções:** lista todos os registros, com busca por nome e opções de **editar** e **excluir**.
+- **Relatório de produção:** filtra os registros por período (datas inicial e final no formato `DD/MM/AAAA`) e permite **exportar em PDF** (usa a função de impressão do navegador).
+- **Persistência em banco de dados:** os dados ficam salvos em um arquivo SQLite, então não se perdem ao fechar o navegador ou reiniciar o servidor.
 
-Leia a **[Situação de Aprendizagem integral](documentos/SA_INTEGRAL.md)**.
-O texto institucional está reproduzido nessa página, separado das orientações do professor.
+### Regras de validação (feitas no servidor)
 
-## Como o projeto será desenvolvido?
+- **Nome:** apenas letras e espaços, com no mínimo 4 letras.
+- **Quantidade:** número inteiro maior que zero.
+- **Data:** formato `AAAA-MM-DD`, e precisa ser uma data válida.
+- **Duplicidade:** não é permitido cadastrar dois chocolates com o mesmo nome (sem diferenciar maiúsculas de minúsculas).
+- Editar ou excluir um ID inexistente retorna erro `404`.
 
-| Etapa | Foco | Resultado a demonstrar |
-| --- | --- | --- |
-| **Bloco 2 — Entrega 1** | Código Python | Uma funcionalidade inicial executável; código-fonte organizado e comentado; testes e explicação da solução. |
-| **Etapa de interface** | HTML, CSS e interação | Interface funcional relacionada ao projeto escolhido. |
-| **Etapa de banco de dados** | Modelo relacional e SQL | Estrutura do banco e operações de cadastro, consulta, atualização e exclusão, conforme os requisitos. |
-| **Etapa integradora** | Aplicação completa | Código, interface e banco integrados; documentação técnica e apresentação. |
+---
 
-**Na avaliação prática B2 será cobrado o código Python, não o HTML/CSS nem o banco de dados.**
-As etapas seguintes serão orientadas ao longo das aulas. As datas, critérios
-específicos e instrumentos de avaliação serão comunicados pelo professor.
+## Tecnologias
 
-### O que observar na Entrega 1 (B2)?
+| Camada | Tecnologia |
+| --- | --- |
+| Backend | Python 3 (`http.server`, `sqlite3`, `json`) |
+| Banco de dados | SQLite |
+| Interface | HTML, CSS e JavaScript puro |
 
-- Uma funcionalidade inicial adequada ao problema escolhido.
-- Organização do código, nomes claros e comentários úteis.
-- Aplicação de funções, classes ou módulos, quando apropriado ao problema.
-- Execução e capacidade de explicar o que o programa faz.
-- Testes e verificação de entradas inválidas, quando aplicável.
+---
 
-Esses itens sintetizam as capacidades do bloco; **não substituem o enunciado
-nem os critérios de avaliação comunicados em aula**.
+## O que é necessário para executar
 
-## Estrutura do repositório
+- **Python 3.8 ou superior.**
+- Um navegador moderno (Chrome, Edge, Firefox etc.).
+
+Não é preciso instalar nenhuma dependência: o projeto usa **somente a biblioteca padrão do Python**, e não há `requirements.txt`, Flask nem Node.js.
+
+> A fonte do `teste.html` (Google Fonts) exige internet, mas esse arquivo é um protótipo à parte e não é necessário para o sistema funcionar.
+
+---
+
+## Como executar
+
+1. Abra um terminal na pasta do projeto.
+2. Entre na pasta `codigo`:
+
+   ```bash
+   cd codigo
+   ```
+
+3. Inicie o servidor:
+
+   ```bash
+   python app.py
+   ```
+
+   (no Linux/macOS, se necessário, use `python3 app.py`)
+
+4. Acesse no navegador:
+
+   ```
+   http://127.0.0.1:5000
+   ```
+
+5. Para encerrar o servidor, pressione `Ctrl + C` no terminal.
+
+Ao iniciar, o programa cria automaticamente o arquivo `chocogestao.db` e a tabela `producoes`, caso ainda não existam. Se a tabela for antiga e não tiver a coluna `data_producao`, ela é adicionada sem apagar os registros existentes.
+
+> **Observação:** o `.gitignore` ignora arquivos `*.db`, então o banco **não é enviado ao repositório**. Quem clonar o projeto começa com o banco vazio, criado na primeira execução.
+
+---
+
+## Estrutura do projeto
 
 ```text
 .
 ├── README.md
-├── documentos/
-│   └── SA_INTEGRAL.md
+├── Comentários.md             # devolutiva do professor (B4)
 ├── codigo/
-│   └── app.py
+│   ├── app.py                 # servidor HTTP + API REST + acesso ao SQLite
+│   └── chocogestao.db         # banco SQLite (gerado automaticamente)
 ├── interface/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
+│   ├── index.html             # telas do sistema
+│   ├── style.css              # estilos
+│   ├── script.js              # lógica da interface e chamadas à API
+│   └── teste.html             # protótipo visual separado (usa localStorage, não a API)
 ├── banco_de_dados/
-│   ├── estrutura.sql
-│   └── crud.sql
+│   ├── crud.sql               # criação da tabela producoes
+│   └── estrutura.sql          # (vazio)
+├── documentos/
+│   └── SA_INTEGRAL.md         # enunciado da Situação de Aprendizagem
 └── .gitignore
 ```
 
-**Todos os arquivos de código, interface e banco estão vazios propositalmente.**
-Você desenvolverá seu próprio projeto. Não existe solução pronta nesse repositório.
+---
 
-- **`codigo/app.py`**: seu código Python.
-- **`interface/`**: estrutura, estilo e comportamentos da interface.
-- **`banco_de_dados/`**: definição das tabelas e comandos SQL do seu sistema.
-- **`documentos/SA_INTEGRAL.md`**: enunciado e capacidades institucionais da SA.
+## Banco de dados
 
-A estrutura é um ponto de partida; o professor orientará possíveis ajustes.
+Tabela **`producoes`**:
 
-## Como registrar e entregar seu trabalho
+| Coluna | Tipo | Descrição |
+| --- | --- | --- |
+| `id` | INTEGER, chave primária, autoincremento | Identificador do registro |
+| `tipo` | TEXT, obrigatório | Nome do chocolate |
+| `quantidade` | INTEGER, obrigatório | Quantidade produzida |
+| `data_producao` | TEXT, obrigatório | Data da produção (`AAAA-MM-DD`) |
 
-1. Leia a SA e selecione seu projeto.
-2. No repositório-base, clique em **Use this template → Create a new repository**.
-3. Crie **um repositório privado na sua própria conta**, com nome identificável para a disciplina.
-4. Clone seu repositório individual no computador e trabalhe nos arquivos da etapa atual.
-5. Faça `commit` e `push` no **seu próprio repositório**, registrando sua evolução.
-6. Compartilhe o link com o professor e, se solicitado, convide-o como colaborador para acesso ao repositório privado.
-7. Apresente a funcionalidade em execução e explique suas decisões técnicas.
+---
 
-> **Atenção:** não envie suas entregas à `main` do repositório-base do professor.
-> Cada aluno terá histórico próprio, e os trabalhos não serão misturados.
-> Em repositórios privados de contas pessoais, convidar alguém como colaborador
-> também lhe concede permissão de escrita nesse repositório individual.
+## API
 
-### Exemplos de mensagens de commit
+O servidor atende a interface e expõe uma API REST em JSON:
 
-- `docs: registra escolha do contexto`
-- `feat: inicia primeira funcionalidade`
-- `refactor: organiza funções e comentários`
-- `test: verifica comportamento com entrada inválida`
+| Método | Rota | Função | Respostas |
+| --- | --- | --- | --- |
+| `GET` | `/api/producoes` | Lista todas as produções | `200` |
+| `POST` | `/api/producoes` | Cadastra uma produção | `201`, `400` |
+| `PUT` | `/api/producoes/<id>` | Atualiza uma produção | `200`, `400`, `404` |
+| `DELETE` | `/api/producoes/<id>` | Exclui uma produção | `200`, `400`, `404` |
 
-## Conduta e cuidados
+Exemplo de corpo para `POST` e `PUT`:
 
-Desenvolva suas próprias soluções, teste o que escrever e esteja preparado para
-explicar o código. Use dados fictícios e **não publique senhas, credenciais,
-chaves de API nem dados pessoais reais**.
+```json
+{
+  "tipo": "Chocolate ao leite",
+  "quantidade": 50,
+  "data_producao": "2026-12-04"
+}
+```
 
-**Documento de referência:** [Situação de Aprendizagem nº 1 — Da Ideia ao Código](documentos/SA_INTEGRAL.md).
+No `PUT`, se `data_producao` não for enviada, a data já cadastrada é mantida.
 
-## Fabrica de chocolate
-## Aluno:Henrique Gabriel Martins
-## Desenvolvimento de Sistemas
-## Horario:Matutino
+---
 
+## Observações
+
+- O servidor escuta apenas em `127.0.0.1` (acesso local), na porta **5000**. Se essa porta estiver ocupada, altere o valor no final do `app.py`.
+- Projeto de uso acadêmico, sem autenticação. Não é indicado para uso em produção.
