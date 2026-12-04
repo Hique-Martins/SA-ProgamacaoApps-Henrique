@@ -1,94 +1,62 @@
-# Devolutiva formativa — B4 da SA
 
-**Estudante:** Henrique Gabriel Martins  
-**Turma:** Rio Negrinho — Manhã  
-**Unidade Curricular:** Programação de Aplicativos  
-**Projeto:** ChocoGestão — Fábrica de Chocolate  
-**Atividade:** Implementação de banco de dados e operações CRUD  
-**Referência da revisão:** 02/12/2026  
-**Arquivo analisado:** `codigo/app.py`
+# Devolutiva – Atividade 04 | Produto Final
 
-## O que você já conseguiu desenvolver
+**Aluno:** Henrique Gabriel Martins  
+**Projeto:** ChocoGestão  
+**Colega responsável pela avaliação em dupla:** Ewaldo da Silva Ritzmann Neto
 
-Henrique, na etapa anterior, o ChocoGestão dependia de uma lista em Python e do armazenamento local do navegador.
+## Evolução do projeto
 
-Agora, o arquivo principal contém uma API HTTP e um banco SQLite denominado `chocogestao.db`.
+Henrique, o ChocoGestão apresentou uma evolução significativa nesta etapa final, principalmente após a análise realizada pelo seu colega Ewaldo.
 
-Essa mudança é importante porque os registros de produção deixam de depender exclusivamente de um navegador ou de uma variável armazenada em memória.
+Um dos principais avanços foi a reorganização do banco de dados. Anteriormente, o sistema impedia o cadastro de diferentes produções de um mesmo chocolate, comprometendo a finalidade dos relatórios. A separação entre o catálogo de chocolates e os registros de produção demonstrou uma compreensão mais adequada da necessidade real do sistema.
 
-Pontos positivos identificados:
+Também foram identificadas melhorias importantes no tratamento de erros, na validação das informações e na organização das operações realizadas pela API.
 
-- A função `criar_tabela()` inicializa a tabela `producoes`.
-- A função `conectar_banco()` centraliza a abertura do SQLite.
-- Os métodos `do_GET`, `do_POST`, `do_PUT` e `do_DELETE` representam as quatro operações CRUD.
-- As consultas utilizam parâmetros.
-- As alterações são confirmadas com `commit()`.
-- A função `validar_producao()` concentra verificações dos dados recebidos.
+## Pontos positivos
 
-## Comparação com a devolutiva anterior
+- Implementação das operações CRUD integradas ao SQLite.
+- Separação entre o catálogo de chocolates e os registros de produção.
+- Utilização de chaves estrangeiras e consultas SQL parametrizadas.
+- Tratamento de requisições inválidas e exceções relacionadas ao banco de dados.
+- Correção das limitações relacionadas aos nomes dos chocolates, datas futuras e quantidades.
+- Implementação de seis testes automatizados utilizando a biblioteca unittest.
+- Utilização de um banco de dados temporário durante os testes.
+- Documentação das tecnologias utilizadas e dos procedimentos de execução do sistema.
+- Aproveitamento das sugestões apresentadas durante a avaliação em dupla.
 
-### 1. Armazenamento permanente — ATENDIDO
+## Pontos que precisam ser aprimorados
 
-O cadastro deixou de depender apenas de arrays e do `localStorage`.
+### Testes unitários
 
-### 2. Validação da quantidade — EVOLUÇÃO IDENTIFICADA
+Embora tenham sido implementados testes automatizados, é necessário ampliar sua cobertura para contemplar todas as operações CRUD, especialmente consulta, edição e exclusão de registros.
 
-A API possui uma função de validação própria. Ainda é necessário demonstrar o comportamento do servidor quando recebe entradas inválidas.
+Também é importante registrar os resultados obtidos após a execução dos testes, demonstrando quais funcionalidades foram validadas e quais problemas ainda permanecem.
 
-### 3. Integração com a interface — A DEMONSTRAR
+O comando indicado na documentação para execução dos testes deve ser revisado, considerando o nome do arquivo testes.py.
 
-A API oferece as operações necessárias.
+### Organização e documentação
 
-Confira se a interface anterior chama essas rotas ou se continua mantendo uma lista independente no navegador.
+A documentação precisa acompanhar as alterações realizadas no sistema. Algumas informações do README ainda descrevem regras de validação e estruturas anteriores às últimas correções.
 
-## O que precisa ser corrigido
+Recomenda-se também dividir o JavaScript em módulos menores, facilitando a manutenção e a evolução da aplicação.
 
-### 4. Conferir as respostas HTTP
+### Estabilidade e rastreabilidade
 
-Uma alteração ou exclusão de um identificador inexistente não deve ser interpretada como sucesso.
+A aplicação apresenta melhorias no tratamento de exceções. Entretanto, ainda é necessário documentar evidências da execução dos testes e validar o comportamento integrado entre interface, API e banco de dados.
 
-**Como melhorar:** verificar a quantidade de linhas alteradas e retornar uma mensagem clara quando o registro não existir.
+## Avaliação em dupla
 
-Exemplo de comportamento esperado:
+A análise apresentada no arquivo Ajustes.md contribuiu diretamente para a evolução do projeto.
 
-- Registro encontrado: realizar a operação.
-- Registro inexistente: informar o problema.
-- Dados inválidos: impedir a alteração.
+Diversos problemas identificados foram tratados na versão final, demonstrando capacidade de interpretar uma revisão técnica e transformar sugestões em melhorias concretas.
 
-### 5. Evitar duplicidades no banco
+É importante manter essa prática durante o desenvolvimento de software, utilizando uma comunicação profissional, objetiva e respeitosa nas revisões de código e nas mensagens de commit.
 
-A regra de não cadastrar duas vezes o mesmo chocolate deve funcionar mesmo quando dois usuários enviam requisições próximas.
+## Considerações finais
 
-**Como melhorar:** normalizar o nome do produto e, caso a regra do sistema exija exclusividade, utilizar uma restrição `UNIQUE`.
+O ChocoGestão apresenta uma proposta coerente com o cenário de uma fábrica de chocolates e demonstra evolução nas capacidades de programação, integração com banco de dados e validação de informações.
 
-### 6. Registrar falhas de gravação
+O principal desafio nesta etapa não está mais na implementação das funcionalidades básicas, mas na comprovação da qualidade do produto por meio de testes abrangentes, documentação atualizada e evidências de funcionamento.
 
-Validar o JSON recebido é diferente de tratar erros do SQLite.
-
-**Como melhorar:** tratar `sqlite3.Error`, garantir o fechamento das conexões e não apresentar mensagens de sucesso antes da confirmação da gravação.
-
-## Testes recomendados
-
-| Teste | Resultado esperado |
-|---|---|
-| Cadastrar 20 unidades de chocolate | O registro aparece na consulta |
-| Editar a produção para 35 unidades | O mesmo ID apresenta a quantidade atualizada |
-| Enviar quantidade negativa ou fracionária | A API rejeita a entrada |
-| Excluir um registro e reiniciar | O registro excluído não reaparece |
-| Editar um ID inexistente | O sistema informa que o registro não foi encontrado |
-
-## Prioridades para a próxima versão
-
-- [ ] Testar os quatro métodos HTTP.
-- [ ] Confirmar a ligação da interface com a API.
-- [ ] Revisar o tratamento de erros.
-- [ ] Documentar como o arquivo SQLite é criado.
-- [ ] Manter as validações consistentes entre interface e servidor.
-
-## Mensagem final
-
-Henrique, você resolveu uma das principais limitações identificadas na etapa anterior: a produção agora possui uma estrutura de persistência.
-
-Na apresentação final, procure explicar a diferença entre alterar um objeto em JavaScript e alterar uma linha no banco de dados.
-
-O próximo passo é demonstrar que todas as operações disponíveis na interface utilizam efetivamente a API desenvolvida.
+Continue desenvolvendo essa preocupação com a qualidade do software, buscando não apenas implementar funcionalidades, mas também demonstrar que elas funcionam corretamente em diferentes situações de uso.
