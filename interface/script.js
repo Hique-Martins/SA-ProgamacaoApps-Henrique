@@ -17,74 +17,6 @@ let producoesAtuais = [];
 
 
 // =====================================
-// ESTILO DO GRÁFICO
-// =====================================
-
-const estiloGrafico = document.createElement("style");
-
-estiloGrafico.textContent = `
-
-    .grafico-container {
-        background: #fffaf3;
-        border: 1px solid #e5d3bd;
-        border-radius: 14px;
-        padding: 22px;
-        margin: 25px 0;
-        text-align: left;
-    }
-
-    .grafico-container h2 {
-        color: #603725;
-        margin-bottom: 8px;
-    }
-
-    .grafico-item {
-        margin: 20px 0;
-    }
-
-    .grafico-cabecalho {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 7px;
-        color: #32180f;
-        font-weight: bold;
-    }
-
-    .grafico-barra-fundo {
-        width: 100%;
-        height: 18px;
-        background: #eadfd2;
-        border-radius: 20px;
-        overflow: hidden;
-    }
-
-    .grafico-barra {
-        height: 100%;
-        background: linear-gradient(90deg, #8b5638, #c18a5b);
-        border-radius: 20px;
-        transition: width 0.5s ease;
-    }
-
-    .grafico-vazio {
-        color: #765d4c;
-        text-align: center;
-        padding: 20px 5px;
-    }
-
-    @media print {
-        .grafico-container {
-            break-inside: avoid;
-        }
-    }
-
-`;
-
-document.head.appendChild(estiloGrafico);
-
-
-// =====================================
 // DATA ATUAL
 // =====================================
 
@@ -101,6 +33,7 @@ function obterDataAtual() {
 }
 
 campoData.value = obterDataAtual();
+campoData.max = obterDataAtual();
 
 
 // =====================================
@@ -392,6 +325,142 @@ function normalizarTexto(texto) {
 
 
 // =====================================
+// EDIÇÃO EM JANELA DO SISTEMA
+// =====================================
+
+function abrirEdicao(producao) {
+    let dialogo = document.getElementById("dialogo-edicao");
+
+    if (!dialogo) {
+        dialogo = document.createElement("dialog");
+        dialogo.id = "dialogo-edicao";
+        dialogo.className = "dialogo-sistema";
+        dialogo.innerHTML = `
+            <form id="formulario-edicao" method="dialog">
+                <h2>Editar produção</h2>
+                <label for="edicao-tipo">Nome do chocolate</label>
+                <input id="edicao-tipo" type="text" minlength="3" maxlength="60" required>
+                <label for="edicao-quantidade">Quantidade produzida</label>
+                <input id="edicao-quantidade" type="number" min="1" max="1000000" step="1" required>
+                <label for="edicao-data">Data da produção</label>
+                <input id="edicao-data" type="date" required>
+                <p id="erro-edicao" class="erro-formulario" aria-live="polite"></p>
+                <div class="acoes-dialogo">
+                    <button type="button" id="cancelar-edicao">Cancelar</button>
+                    <button type="submit">Salvar alterações</button>
+                </div>
+            </form>`;
+        document.body.appendChild(dialogo);
+        dialogo.querySelector("#cancelar-edicao").addEventListener("click", () => dialogo.close());
+    }
+
+    const form = dialogo.querySelector("#formulario-edicao");
+    const nome = dialogo.querySelector("#edicao-tipo");
+    const quantidade = dialogo.querySelector("#edicao-quantidade");
+    const data = dialogo.querySelector("#edicao-data");
+    const erro = dialogo.querySelector("#erro-edicao");
+
+    nome.value = producao.tipo;
+    quantidade.value = producao.quantidade;
+    data.value = producao.data_producao || obterDataAtual();
+    data.max = obterDataAtual();
+    erro.textContent = "";
+
+    form.onsubmit = async function(event) {
+        event.preventDefault();
+        const nomeLimpo = nome.value.trim().replace(/\s+/g, " ");
+        const qtd = Number(quantidade.value);
+
+        if (nomeLimpo.length < 3 || nomeLimpo.length > 60 || !/[A-Za-zÀ-ÿ]/.test(nomeLimpo)) {
+            erro.textContent = "Use um nome de 3 a 60 caracteres.";
+            return;
+        }
+        if (!Number.isInteger(qtd) || qtd < 1 || qtd > 1000000) {
+            erro.textContent = "A quantidade deve estar entre 1 e 1.000.000.";
+            return;
+        }
+        if (!data.value || data.value > obterDataAtual()) {
+            erro.textContent = "Informe uma data válida que não seja futura.";
+            return;
+        }
+
+        try {
+            const resposta = await fetch("/api/producoes/" + producao.id, {
+                method: "PUT",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    tipo: nomeLimpo,
+                    quantidade: qtd,
+                    data_producao: data.value
+                })
+            });
+            const resultado = await resposta.json();
+            if (!resposta.ok) {
+                erro.textContent = resultado.erro || "Não foi possível editar.";
+                return;
+            }
+            dialogo.close();
+            notificar(resultado.mensagem || "Produção atualizada!");
+            await mostrarProducoes();
+        } catch (falha) {
+            erro.textContent = "Falha de comunicação com o servidor.";
+            console.error(falha);
+        }
+    };
+
+    if (typeof dialogo.showModal === "function") dialogo.showModal();
+    else dialogo.setAttribute("open", "");
+}
+
+
+// Confirmação de exclusão usando uma janela do próprio sistema.
+function perguntarConfirmacao(mensagem) {
+    return new Promise(function(resolve) {
+        let dialogo = document.getElementById("dialogo-confirmacao");
+        if (!dialogo) {
+            dialogo = document.createElement("dialog");
+            dialogo.id = "dialogo-confirmacao";
+            dialogo.className = "dialogo-sistema";
+            dialogo.innerHTML = `
+                <form method="dialog">
+                    <h2>Confirmar exclusão</h2>
+                    <p id="texto-confirmacao"></p>
+                    <div class="acoes-dialogo">
+                        <button value="nao">Cancelar</button>
+                        <button value="sim">Excluir</button>
+                    </div>
+                </form>`;
+            document.body.appendChild(dialogo);
+        }
+        dialogo.onclose = function() {
+            resolve(dialogo.returnValue === "sim");
+        };
+        dialogo.querySelector("#texto-confirmacao").textContent = mensagem;
+        if (typeof dialogo.showModal === "function") dialogo.showModal();
+        else dialogo.setAttribute("open", "");
+    });
+}
+
+
+// Mensagens dentro da página, sem caixas notificar().
+function notificar(mensagem, tipo = "sucesso") {
+    let area = document.getElementById("notificacoes");
+    if (!area) {
+        area = document.createElement("div");
+        area.id = "notificacoes";
+        area.setAttribute("role", "status");
+        area.setAttribute("aria-live", "polite");
+        document.body.appendChild(area);
+    }
+    area.textContent = mensagem;
+    area.className = "notificacao " + tipo;
+    area.classList.add("visivel");
+    clearTimeout(area._temporizador);
+    area._temporizador = setTimeout(() => area.classList.remove("visivel"), 3500);
+}
+
+
+// =====================================
 // MOSTRAR PRODUÇÕES
 // =====================================
 
@@ -451,87 +520,13 @@ function mostrarLista(filtradas) {
             "Data da produção: " + formatarData(producao.data_producao);
 
 
-        // EDITAR
+        // EDITAR: abre um formulário no próprio sistema, sem prompts.
         const editar = document.createElement("button");
-
         editar.textContent = "Editar";
         editar.type = "button";
-
-        editar.addEventListener("click", async function() {
-
-            const novoTipo = prompt(
-                "Novo nome do chocolate:",
-                producao.tipo
-            );
-
-            if (novoTipo === null) return;
-
-            const novaQuantidade = prompt(
-                "Nova quantidade:",
-                producao.quantidade
-            );
-
-            if (novaQuantidade === null) return;
-
-            const novaData = prompt(
-                "Nova data da produção (AAAA-MM-DD):",
-                producao.data_producao || obterDataAtual()
-            );
-
-            if (novaData === null) return;
-
-            if (!novoTipo.trim()) {
-
-                alert("Informe o nome do chocolate.");
-                return;
-
-            }
-
-            if (
-                novaQuantidade.trim() === "" ||
-                !Number.isInteger(Number(novaQuantidade)) ||
-                Number(novaQuantidade) <= 0
-            ) {
-
-                alert("Informe uma quantidade inteira maior que zero.");
-                return;
-
-            }
-
-            try {
-
-                const resposta = await fetch(
-                    "/api/producoes/" + producao.id,
-                    {
-                        method: "PUT",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify({
-                            tipo: novoTipo.trim(),
-                            quantidade: Number(novaQuantidade),
-                            data_producao: novaData
-                        })
-                    }
-                );
-
-                const resultado = await resposta.json();
-
-                alert(resultado.mensagem || resultado.erro);
-
-                if (resposta.ok) {
-                    await mostrarProducoes();
-                }
-
-            } catch (erro) {
-
-                alert("Não foi possível editar a produção.");
-                console.error(erro);
-
-            }
-
+        editar.addEventListener("click", function() {
+            abrirEdicao(producao);
         });
-
 
         // EXCLUIR
         const excluir = document.createElement("button");
@@ -541,8 +536,8 @@ function mostrarLista(filtradas) {
 
         excluir.addEventListener("click", async function() {
 
-            const confirmar = confirm(
-                "Deseja excluir esta produção?"
+            const confirmar = await perguntarConfirmacao(
+                "Deseja realmente excluir esta produção?"
             );
 
             if (!confirmar) return;
@@ -558,7 +553,7 @@ function mostrarLista(filtradas) {
 
                 const resultado = await resposta.json();
 
-                alert(resultado.mensagem || resultado.erro);
+                notificar(resultado.mensagem || resultado.erro);
 
                 if (resposta.ok) {
                     await mostrarProducoes();
@@ -566,7 +561,7 @@ function mostrarLista(filtradas) {
 
             } catch (erro) {
 
-                alert("Não foi possível excluir a produção.");
+                notificar("Não foi possível excluir a produção.");
                 console.error(erro);
 
             }
@@ -641,7 +636,7 @@ async function mostrarProducoes() {
 
         console.error(erro);
 
-        alert("Não foi possível carregar as produções.");
+        notificar("Não foi possível carregar as produções.");
 
     }
 
@@ -663,10 +658,21 @@ formulario.addEventListener("submit", async function(event) {
     );
 
     const dataProducao = campoData.value;
+    const nomeNormalizado = tipo.replace(/\s+/g, " ");
 
-    if (!dataProducao) {
+    if (nomeNormalizado.length < 3 || nomeNormalizado.length > 60 || !/[A-Za-zÀ-ÿ]/.test(nomeNormalizado)) {
+        notificar("Informe um nome de chocolate entre 3 e 60 caracteres.", "erro");
+        return;
+    }
 
-        alert("Selecione a data da produção.");
+    if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000000) {
+        notificar("A quantidade deve estar entre 1 e 1.000.000.", "erro");
+        return;
+    }
+
+    if (!dataProducao || dataProducao > obterDataAtual()) {
+
+        notificar("Selecione a data da produção.");
         return;
 
     }
@@ -682,7 +688,7 @@ formulario.addEventListener("submit", async function(event) {
             },
 
             body: JSON.stringify({
-                tipo: tipo,
+                tipo: nomeNormalizado,
                 quantidade: quantidade,
                 data_producao: dataProducao
             })
@@ -693,12 +699,12 @@ formulario.addEventListener("submit", async function(event) {
 
         if (!resposta.ok) {
 
-            alert(resultado.erro);
+            notificar(resultado.erro);
             return;
 
         }
 
-        alert(resultado.mensagem);
+        notificar(resultado.mensagem);
 
         formulario.reset();
 
@@ -710,7 +716,7 @@ formulario.addEventListener("submit", async function(event) {
 
     } catch (erro) {
 
-        alert("Não foi possível cadastrar a produção.");
+        notificar("Não foi possível cadastrar a produção.");
 
         console.error(erro);
 
@@ -732,14 +738,19 @@ formularioRelatorio.addEventListener("submit", function(event) {
 
     if (!dataInicial || !dataFinal) {
 
-        alert("Informe datas válidas no formato DD/MM/AAAA.");
+        notificar("Informe datas válidas no formato DD/MM/AAAA.");
         return;
 
     }
 
+    if (dataInicial > obterDataAtual() || dataFinal > obterDataAtual()) {
+        notificar("O relatório não pode usar datas futuras.", "erro");
+        return;
+    }
+
     if (dataInicial > dataFinal) {
 
-        alert("A data inicial não pode ser maior que a data final.");
+        notificar("A data inicial não pode ser maior que a data final.");
         return;
 
     }
@@ -902,54 +913,8 @@ function mostrarRelatorio(producoes, dataInicial, dataFinal) {
 
 // =====================================
 // EXPORTAR RELATÓRIO EM PDF
+// O estilo de impressão fica no arquivo style.css.
 // =====================================
-
-const estiloImpressao = document.createElement("style");
-
-estiloImpressao.media = "print";
-
-estiloImpressao.textContent = `
-
-    @media print {
-
-        body * {
-            visibility: hidden !important;
-        }
-
-        .tela-relatorio,
-        .tela-relatorio * {
-            visibility: visible !important;
-        }
-
-        .tela-relatorio {
-            display: block !important;
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            background: white !important;
-            color: black !important;
-            box-shadow: none !important;
-        }
-
-        header,
-        .voltar,
-        #formulario-relatorio,
-        #exportar-pdf {
-            display: none !important;
-        }
-
-        .item-producao,
-        .cartao-indicador {
-            break-inside: avoid;
-        }
-
-    }
-
-`;
-
-document.head.appendChild(estiloImpressao);
-
 
 botaoPDF.addEventListener("click", function() {
 
@@ -959,7 +924,7 @@ botaoPDF.addEventListener("click", function() {
         )
     ) {
 
-        alert("Primeiro, gere um relatório para exportar.");
+        notificar("Primeiro, gere um relatório para exportar.");
         return;
 
     }

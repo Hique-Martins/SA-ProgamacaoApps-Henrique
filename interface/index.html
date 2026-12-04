@@ -91,7 +91,7 @@
             </label>
 
             <label for="encerramento" class="botao sair">
-                🚪 Sair
+                🚪 Tela de encerramento
             </label>
 
         </section>
@@ -108,7 +108,9 @@
                 <input
                     type="text"
                     id="tipo"
-                    placeholder="Ex: Chocolate ao leite"
+                    placeholder="Ex: Chocolate 70% ou Bombom 2 em 1"
+                    minlength="3"
+                    maxlength="60"
                     required
                 >
 
@@ -119,6 +121,7 @@
                     id="quantidade"
                     placeholder="Ex: 50"
                     min="1"
+                    max="1000000"
                     step="1"
                     required
                 >
@@ -230,9 +233,9 @@
         <!-- ENCERRAMENTO -->
         <section class="tela-encerramento">
 
-            <h2>🍫 SISTEMA ENCERRADO!</h2>
+            <h2>🍫 FIM DA UTILIZAÇÃO</h2>
 
-            <p>Obrigado por utilizar o ChocoGestão.</p>
+            <p>Obrigado por utilizar o ChocoGestão. Para desligar o servidor, use Ctrl + C no terminal.</p>
 
             <label for="inicio" class="voltar">
                 Voltar ao painel

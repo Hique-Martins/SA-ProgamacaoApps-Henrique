@@ -145,3 +145,36 @@ No `PUT`, se `data_producao` não for enviada, a data já cadastrada é mantida.
 
 - O servidor escuta apenas em `127.0.0.1` (acesso local), na porta **5000**. Se essa porta estiver ocupada, altere o valor no final do `app.py`.
 - Projeto de uso acadêmico, sem autenticação. Não é indicado para uso em produção.
+
+
+## Atualizações de segurança e validação
+
+- O banco mantém um catálogo de chocolates na tabela `chocolates` e os registros de cada fabricação na tabela `producoes`.
+- O mesmo tipo de chocolate pode aparecer em várias produções e datas.
+- A inicialização do `app.py` migra os registros antigos para o catálogo sem apagar o histórico.
+- O servidor valida os dados novamente, mesmo que o navegador seja contornado: nome de 3 a 60 caracteres, quantidade entre 1 e 1.000.000 e data não futura.
+- Erros de JSON inválido recebem resposta HTTP 400; erros do SQLite recebem resposta HTTP 500.
+- O endpoint `GET /api/producoes/ID` permite consultar um registro específico.
+- O CSS do gráfico e da impressão está centralizado em `interface/style.css`.
+
+## Executar os testes
+
+No terminal, entre na pasta `codigo` e execute:
+
+```powershell
+python -m unittest -v
+```
+
+## Iniciar o sistema
+
+Ainda na pasta `codigo`:
+
+```powershell
+python app.py
+```
+
+Depois, acesse `http://127.0.0.1:5000`. Para desligar o servidor, volte ao terminal e pressione `Ctrl + C`.
+
+## Observação sobre evolução futura
+
+A navegação entre telas e a divisão do JavaScript em módulos ainda podem ser aprimoradas em uma próxima etapa. O botão de encerramento da interface informa como parar o servidor, pois a página do navegador não encerra o processo Python.

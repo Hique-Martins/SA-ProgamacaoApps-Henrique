@@ -1,485 +1,308 @@
-
 import json
+import re
 import sqlite3
 from pathlib import Path
 from datetime import date, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 
-# Pasta onde está este arquivo
 PASTA = Path(__file__).resolve().parent
-
-# Pasta da interface HTML, CSS e JavaScript
 PASTA_INTERFACE = PASTA.parent / "interface"
-
-# Banco de dados dentro da pasta codigo
 BANCO = PASTA / "chocogestao.db"
+QUANTIDADE_MAXIMA = 1_000_000
+TAMANHO_MAXIMO_JSON = 1_000_000
 
-
-# =====================================
-# CONECTAR AO BANCO DE DADOS
-# =====================================
 
 def conectar_banco():
-    conexao = sqlite3.connect(BANCO)
+    conexao = sqlite3.connect(BANCO, timeout=10)
     conexao.row_factory = sqlite3.Row
+    conexao.execute("PRAGMA foreign_keys = ON")
     return conexao
 
 
-# =====================================
-# CRIAR E ATUALIZAR A TABELA
-# =====================================
+def normalizar_nome(nome):
+    return " ".join(nome.split())
+
 
 def criar_tabela():
-
-    conexao = conectar_banco()
-
-    conexao.execute("""
-        CREATE TABLE IF NOT EXISTS producoes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            tipo TEXT NOT NULL,
-            quantidade INTEGER NOT NULL
-        )
-    """)
-
-    # Verificar se a coluna da data já existe
-    colunas = conexao.execute(
-        "PRAGMA table_info(producoes)"
-    ).fetchall()
-
-    nomes_colunas = [
-        coluna["name"] for coluna in colunas
-    ]
-
-    # Se não existir, adicionar sem apagar os registros antigos
-    if "data_producao" not in nomes_colunas:
-
+    """Cria o catálogo e migra os registros antigos sem apagar produções."""
+    with conectar_banco() as conexao:
         conexao.execute("""
-            ALTER TABLE producoes
-            ADD COLUMN data_producao TEXT NOT NULL DEFAULT ''
+            CREATE TABLE IF NOT EXISTS chocolates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL COLLATE NOCASE UNIQUE
+            )
+        """)
+        conexao.execute("""
+            CREATE TABLE IF NOT EXISTS producoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tipo TEXT NOT NULL,
+                quantidade INTEGER NOT NULL,
+                data_producao TEXT NOT NULL DEFAULT ''
+            )
         """)
 
-    conexao.commit()
-    conexao.close()
+        colunas = {linha["name"] for linha in
+                   conexao.execute("PRAGMA table_info(producoes)").fetchall()}
 
+        if "data_producao" not in colunas:
+            conexao.execute(
+                "ALTER TABLE producoes ADD COLUMN data_producao TEXT NOT NULL DEFAULT ''"
+            )
+        if "chocolate_id" not in colunas:
+            conexao.execute(
+                "ALTER TABLE producoes ADD COLUMN chocolate_id INTEGER REFERENCES chocolates(id)"
+            )
 
-# =====================================
-# SERVIDOR DO CHOCOGESTÃO
-# =====================================
+        conexao.execute("""
+            CREATE INDEX IF NOT EXISTS idx_producoes_data
+            ON producoes(data_producao)
+        """)
+        conexao.execute("""
+            CREATE INDEX IF NOT EXISTS idx_producoes_chocolate
+            ON producoes(chocolate_id)
+        """)
+
+        # Migração dos dados existentes para o catálogo.
+        registros = conexao.execute(
+            "SELECT id, tipo FROM producoes WHERE chocolate_id IS NULL"
+        ).fetchall()
+        for registro in registros:
+            nome = normalizar_nome(registro["tipo"])
+            if not nome:
+                continue
+            conexao.execute(
+                "INSERT OR IGNORE INTO chocolates (nome) VALUES (?)", (nome,)
+            )
+            chocolate = conexao.execute(
+                "SELECT id FROM chocolates WHERE nome = ? COLLATE NOCASE", (nome,)
+            ).fetchone()
+            conexao.execute(
+                "UPDATE producoes SET chocolate_id = ?, tipo = ? WHERE id = ?",
+                (chocolate["id"], nome, registro["id"])
+            )
+
 
 class Servidor(SimpleHTTPRequestHandler):
-
     def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(PASTA_INTERFACE), **kwargs)
 
-        super().__init__(
-            *args,
-            directory=str(PASTA_INTERFACE),
-            **kwargs
-        )
-
-    # ENVIAR RESPOSTAS EM JSON
     def responder_json(self, dados, status=200):
-
-        resposta = json.dumps(
-            dados,
-            ensure_ascii=False
-        ).encode("utf-8")
-
+        resposta = json.dumps(dados, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
-
-        self.send_header(
-            "Content-Type",
-            "application/json; charset=utf-8"
-        )
-
-        self.send_header(
-            "Content-Length",
-            str(len(resposta))
-        )
-
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(resposta)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(resposta)
 
-    # RECEBER DADOS DO NAVEGADOR
     def receber_json(self):
-
-        tamanho = int(
-            self.headers.get("Content-Length", 0)
-        )
-
-        conteudo = self.rfile.read(tamanho)
-
-        return json.loads(
-            conteudo.decode("utf-8")
-        )
-
-    # =====================================
-    # VALIDAR OS DADOS DA PRODUÇÃO
-    # =====================================
+        try:
+            tamanho = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise ValueError("Tamanho da requisição inválido.")
+        if tamanho <= 0 or tamanho > TAMANHO_MAXIMO_JSON:
+            raise ValueError("Corpo da requisição vazio ou muito grande.")
+        try:
+            dados = json.loads(self.rfile.read(tamanho).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise ValueError("O corpo precisa conter JSON válido.")
+        if not isinstance(dados, dict):
+            raise ValueError("O JSON precisa ser um objeto.")
+        return dados
 
     def validar_producao(self, dados):
+        if not isinstance(dados, dict):
+            return None
 
-        tipo = dados.get("tipo", "")
+        tipo = dados.get("tipo")
         quantidade = dados.get("quantidade")
+        data_producao = dados.get("data_producao", date.today().isoformat())
 
-        data_producao = dados.get(
-            "data_producao",
-            date.today().isoformat()
-        )
-
-        # Validar nome
         if not isinstance(tipo, str):
             return None
-
-        tipo = tipo.strip()
-
-        letras = sum(
-            letra.isalpha() for letra in tipo
+        tipo = normalizar_nome(tipo)
+        # Permite nomes comerciais como Chocolate 70%, Bombom 2 em 1 e Barra 80g.
+        if not (3 <= len(tipo) <= 60) or not any(c.isalpha() for c in tipo):
+            return None
+        permitidos = all(
+            c.isalpha() or c.isdigit() or c.isspace() or c in "%-'.,()"
+            for c in tipo
         )
-
-        if letras < 4 or not all(
-            letra.isalpha() or letra.isspace()
-            for letra in tipo
-        ):
+        if not permitidos:
             return None
 
-        # Validar quantidade
-        if (
-            isinstance(quantidade, bool)
-            or not isinstance(quantidade, int)
-            or quantidade <= 0
-        ):
+        if (isinstance(quantidade, bool) or not isinstance(quantidade, int)
+                or not 1 <= quantidade <= QUANTIDADE_MAXIMA):
             return None
 
-        # Validar data
         if not isinstance(data_producao, str):
             return None
-
         try:
-
-            data_convertida = datetime.strptime(
-                data_producao,
-                "%Y-%m-%d"
-            )
-
-            # Garantir que a data esteja no formato correto
-            if data_convertida.strftime("%Y-%m-%d") != data_producao:
-                return None
-
+            data_convertida = datetime.strptime(data_producao, "%Y-%m-%d").date()
         except ValueError:
+            return None
+        if data_convertida.isoformat() != data_producao or data_convertida > date.today():
             return None
 
         return tipo, quantidade, data_producao
 
-    # =====================================
-    # READ - CONSULTAR PRODUÇÕES
-    # =====================================
+    def buscar_producao(self, conexao, id_producao):
+        return conexao.execute(
+            "SELECT id, tipo, quantidade, data_producao FROM producoes WHERE id = ?",
+            (id_producao,)
+        ).fetchone()
+
+    def obter_chocolate_id(self, conexao, nome):
+        conexao.execute(
+            "INSERT OR IGNORE INTO chocolates (nome) VALUES (?)", (nome,)
+        )
+        resultado = conexao.execute(
+            "SELECT id FROM chocolates WHERE nome = ? COLLATE NOCASE", (nome,)
+        ).fetchone()
+        return resultado["id"]
 
     def do_GET(self):
-
         caminho = urlparse(self.path).path
+        try:
+            if caminho == "/api/producoes":
+                with conectar_banco() as conexao:
+                    registros = conexao.execute("""
+                        SELECT id, tipo, quantidade, data_producao
+                        FROM producoes ORDER BY data_producao DESC, id DESC
+                    """).fetchall()
+                self.responder_json([dict(r) for r in registros])
+                return
 
-        if caminho == "/api/producoes":
-
-            conexao = conectar_banco()
-
-            producoes = conexao.execute("""
-                SELECT * FROM producoes
-                ORDER BY id
-            """).fetchall()
-
-            conexao.close()
-
-            self.responder_json([
-                dict(producao)
-                for producao in producoes
-            ])
-
-        else:
+            if caminho.startswith("/api/producoes/"):
+                try:
+                    id_producao = int(caminho.rsplit("/", 1)[-1])
+                except ValueError:
+                    self.responder_json({"erro": "ID inválido."}, 400)
+                    return
+                with conectar_banco() as conexao:
+                    registro = self.buscar_producao(conexao, id_producao)
+                if registro is None:
+                    self.responder_json({"erro": "Produção não encontrada."}, 404)
+                else:
+                    self.responder_json(dict(registro))
+                return
 
             super().do_GET()
-
-    # =====================================
-    # CREATE - CADASTRAR PRODUÇÃO
-    # =====================================
+        except sqlite3.Error:
+            self.responder_json({"erro": "Não foi possível consultar o banco de dados."}, 500)
 
     def do_POST(self):
-
-        caminho = urlparse(self.path).path
-
-        if caminho != "/api/producoes":
-
-            self.responder_json(
-                {"erro": "Endereço não encontrado."},
-                404
-            )
-
+        if urlparse(self.path).path != "/api/producoes":
+            self.responder_json({"erro": "Endereço não encontrado."}, 404)
             return
-
         try:
-
             dados = self.receber_json()
-
             producao = self.validar_producao(dados)
-
             if producao is None:
-
-                self.responder_json(
-                    {"erro": "Nome, quantidade ou data inválidos."},
-                    400
-                )
-
+                self.responder_json({
+                    "erro": f"Confira o nome (3 a 60 caracteres), a quantidade (1 a {QUANTIDADE_MAXIMA}) e a data (não futura)."
+                }, 400)
                 return
-
             tipo, quantidade, data_producao = producao
-
-            conexao = conectar_banco()
-
-            # Verificar se o chocolate já existe
-            existe = conexao.execute("""
-                SELECT id FROM producoes
-                WHERE LOWER(tipo) = LOWER(?)
-            """, (tipo,)).fetchone()
-
-            if existe:
-
-                conexao.close()
-
-                self.responder_json(
-                    {"erro": "Esse chocolate já está cadastrado."},
-                    400
-                )
-
-                return
-
-            # Salvar a produção
-            conexao.execute("""
-                INSERT INTO producoes
-                (tipo, quantidade, data_producao)
-                VALUES (?, ?, ?)
-            """, (
-                tipo,
-                quantidade,
-                data_producao
-            ))
-
-            conexao.commit()
-            conexao.close()
-
-            self.responder_json(
-                {"mensagem": "Produção cadastrada com sucesso!"},
-                201
-            )
-
-        except (ValueError, json.JSONDecodeError):
-
-            self.responder_json(
-                {"erro": "Dados inválidos."},
-                400
-            )
-
-    # =====================================
-    # UPDATE - EDITAR PRODUÇÃO
-    # =====================================
+            with conectar_banco() as conexao:
+                chocolate_id = self.obter_chocolate_id(conexao, tipo)
+                conexao.execute("""
+                    INSERT INTO producoes (tipo, quantidade, data_producao, chocolate_id)
+                    VALUES (?, ?, ?, ?)
+                """, (tipo, quantidade, data_producao, chocolate_id))
+            self.responder_json({"mensagem": "Produção cadastrada com sucesso!"}, 201)
+        except ValueError as erro:
+            self.responder_json({"erro": str(erro)}, 400)
+        except sqlite3.IntegrityError:
+            self.responder_json({"erro": "Não foi possível registrar esse chocolate."}, 400)
+        except sqlite3.Error:
+            self.responder_json({"erro": "Erro ao salvar no banco de dados."}, 500)
+        except Exception:
+            self.log_error("Erro inesperado ao cadastrar produção")
+            self.responder_json({"erro": "Ocorreu um erro interno. Tente novamente."}, 500)
 
     def do_PUT(self):
-
         caminho = urlparse(self.path).path
-
         if not caminho.startswith("/api/producoes/"):
-
-            self.responder_json(
-                {"erro": "Endereço não encontrado."},
-                404
-            )
-
+            self.responder_json({"erro": "Endereço não encontrado."}, 404)
             return
-
         try:
-
-            id_producao = int(
-                caminho.rsplit("/", 1)[-1]
-            )
-
+            id_producao = int(caminho.rsplit("/", 1)[-1])
+            if id_producao <= 0:
+                raise ValueError
+        except ValueError:
+            self.responder_json({"erro": "ID inválido."}, 400)
+            return
+        try:
             dados = self.receber_json()
-
-            conexao = conectar_banco()
-
-            # Procurar a produção existente
-            existente = conexao.execute("""
-                SELECT * FROM producoes
-                WHERE id = ?
-            """, (id_producao,)).fetchone()
-
-            if not existente:
-
-                conexao.close()
-
-                self.responder_json(
-                    {"erro": "Produção não encontrada."},
-                    404
-                )
-
-                return
-
-            # Se a data não vier do navegador,
-            # manter a data que já estava cadastrada.
-            if "data_producao" not in dados:
-
-                dados["data_producao"] = (
-                    existente["data_producao"]
-                    or date.today().isoformat()
-                )
-
-            producao = self.validar_producao(dados)
-
-            if producao is None:
-
-                conexao.close()
-
-                self.responder_json(
-                    {"erro": "Nome, quantidade ou data inválidos."},
-                    400
-                )
-
-                return
-
-            tipo, quantidade, data_producao = producao
-
-            # Verificar nomes duplicados
-            duplicado = conexao.execute("""
-                SELECT id FROM producoes
-                WHERE LOWER(tipo) = LOWER(?)
-                AND id != ?
-            """, (
-                tipo,
-                id_producao
-            )).fetchone()
-
-            if duplicado:
-
-                conexao.close()
-
-                self.responder_json(
-                    {"erro": "Esse chocolate já está cadastrado."},
-                    400
-                )
-
-                return
-
-            # Atualizar os dados
-            conexao.execute("""
-                UPDATE producoes
-                SET tipo = ?,
-                    quantidade = ?,
-                    data_producao = ?
-                WHERE id = ?
-            """, (
-                tipo,
-                quantidade,
-                data_producao,
-                id_producao
-            ))
-
-            conexao.commit()
-            conexao.close()
-
-            self.responder_json(
-                {"mensagem": "Produção atualizada com sucesso!"}
-            )
-
-        except (ValueError, json.JSONDecodeError):
-
-            self.responder_json(
-                {"erro": "Dados inválidos."},
-                400
-            )
-
-    # =====================================
-    # DELETE - EXCLUIR PRODUÇÃO
-    # =====================================
+            with conectar_banco() as conexao:
+                existente = self.buscar_producao(conexao, id_producao)
+                if existente is None:
+                    self.responder_json({"erro": "Produção não encontrada."}, 404)
+                    return
+                if "data_producao" not in dados:
+                    dados["data_producao"] = existente["data_producao"] or date.today().isoformat()
+                producao = self.validar_producao(dados)
+                if producao is None:
+                    self.responder_json({
+                        "erro": f"Confira o nome (3 a 60 caracteres), a quantidade (1 a {QUANTIDADE_MAXIMA}) e a data (não futura)."
+                    }, 400)
+                    return
+                tipo, quantidade, data_producao = producao
+                chocolate_id = self.obter_chocolate_id(conexao, tipo)
+                conexao.execute("""
+                    UPDATE producoes
+                    SET tipo = ?, quantidade = ?, data_producao = ?, chocolate_id = ?
+                    WHERE id = ?
+                """, (tipo, quantidade, data_producao, chocolate_id, id_producao))
+            self.responder_json({"mensagem": "Produção atualizada com sucesso!"})
+        except ValueError as erro:
+            self.responder_json({"erro": str(erro) or "Dados inválidos."}, 400)
+        except sqlite3.Error:
+            self.responder_json({"erro": "Erro ao atualizar o banco de dados."}, 500)
+        except Exception:
+            self.log_error("Erro inesperado ao editar produção")
+            self.responder_json({"erro": "Ocorreu um erro interno. Tente novamente."}, 500)
 
     def do_DELETE(self):
-
         caminho = urlparse(self.path).path
-
         if not caminho.startswith("/api/producoes/"):
-
-            self.responder_json(
-                {"erro": "Endereço não encontrado."},
-                404
-            )
-
+            self.responder_json({"erro": "Endereço não encontrado."}, 404)
             return
-
         try:
-
-            id_producao = int(
-                caminho.rsplit("/", 1)[-1]
-            )
-
-            conexao = conectar_banco()
-
-            resultado = conexao.execute("""
-                DELETE FROM producoes
-                WHERE id = ?
-            """, (id_producao,))
-
-            conexao.commit()
-            conexao.close()
-
-            if resultado.rowcount == 0:
-
-                self.responder_json(
-                    {"erro": "Produção não encontrada."},
-                    404
-                )
-
-                return
-
-            self.responder_json(
-                {"mensagem": "Produção excluída com sucesso!"}
-            )
-
+            id_producao = int(caminho.rsplit("/", 1)[-1])
+            if id_producao <= 0:
+                raise ValueError
         except ValueError:
+            self.responder_json({"erro": "ID inválido."}, 400)
+            return
+        try:
+            with conectar_banco() as conexao:
+                resultado = conexao.execute(
+                    "DELETE FROM producoes WHERE id = ?", (id_producao,)
+                )
+            if resultado.rowcount == 0:
+                self.responder_json({"erro": "Produção não encontrada."}, 404)
+            else:
+                self.responder_json({"mensagem": "Produção excluída com sucesso!"})
+        except sqlite3.Error:
+            self.responder_json({"erro": "Erro ao excluir do banco de dados."}, 500)
+        except Exception:
+            self.log_error("Erro inesperado ao excluir produção")
+            self.responder_json({"erro": "Ocorreu um erro interno. Tente novamente."}, 500)
 
-            self.responder_json(
-                {"erro": "ID inválido."},
-                400
-            )
-
-
-# =====================================
-# INICIAR O SISTEMA
-# =====================================
 
 if __name__ == "__main__":
-
     if not PASTA_INTERFACE.exists():
-
-        raise FileNotFoundError(
-            "A pasta interface não foi encontrada!"
-        )
-
+        raise FileNotFoundError("A pasta interface não foi encontrada!")
     criar_tabela()
-
-    servidor = ThreadingHTTPServer(
-        ("127.0.0.1", 5000),
-        Servidor
-    )
-
+    servidor = ThreadingHTTPServer(("127.0.0.1", 5000), Servidor)
     print("Banco de dados preparado!")
-
-    print(
-        "ChocoGestão funcionando em http://127.0.0.1:5000"
-    )
-
+    print("ChocoGestão funcionando em http://127.0.0.1:5000")
     try:
-
         servidor.serve_forever()
-
     except KeyboardInterrupt:
-
         print("\nSistema encerrado.")
-
+    finally:
         servidor.server_close()
